@@ -18,7 +18,8 @@
 | GET /taxonomy/professions | industry/search filter → paginated list | public |
 | GET /taxonomy/skills | category/search → list | authenticated |
 | POST /taxonomy/suggestions | type,label → suggestion | authenticated |
-| GET/PATCH /me/profile | profile fields, version → profile | owner |
+| PATCH /me/profile | Phase 1 onboarding fields: profession, specialization, yearsExperience, goal, slug | owner |
+| GET/PATCH /me/profile (full profile planned) | profile fields, version → profile | owner |
 | POST /me/profile/resume-analysis | evidenceId → job | owner |
 | POST /me/profile/bio/generate | tone,approved field IDs → job | owner |
 | GET/POST /me/experiences | list/create experience | owner |
@@ -93,3 +94,29 @@ Polling returns `status`, `progressStage`, `resultId` only when successful; no f
 
 ## Contract rules
 Validate file size/type and ownership before signing; never accept arbitrary remote URL to fetch. Webhook authentication must match Brevo supported mechanism and dedup event. Public responses exclude drafts, private fields, internal storage IDs and private notes. Admin config does not expose keys or allow model switching. DTOs and generated OpenAPI are implementation deliverables; this design has not been validated against a live server.
+
+## Local Phase 2 implementation
+
+The local project list and editor use the owner-scoped /api/v1/projects and /api/v1/projects/:id routes. The list returns the current user's projects for client-side search and status filtering. POST /api/v1/projects/:id/archive makes a draft read-only.
+
+POST /api/v1/projects/:id/evidence accepts multipart/form-data with one file field in development. It returns allowlisted metadata for a private quarantined file. PATCH /api/v1/projects/:id/evidence/:evidenceId/consent accepts a consent boolean. DELETE on the same evidence route without the consent suffix removes the attachment and returns 204. The production signed upload, validation, analysis and delivery routes in the P0 table remain planned.
+
+## Local Phase 3 implementation
+
+POST /api/v1/projects/:projectId/evidence/:evidenceId/analyze creates or returns the existing mock job. GET /api/v1/ai/jobs/:id returns status and the private result for its owner while consent is active and the project is a draft. POST /api/v1/ai/jobs/:id/retry requeues an eligible failure. PATCH /api/v1/ai/jobs/:id/review saves decisions and an editable case study with optional explicit approval. The original result is preserved separately from the human review. Removing evidence or withdrawing consent removes the job and its review.
+
+## Local Phase 4A implementation
+
+GET /api/v1/portfolio returns eligible approved case studies and publication status for the signed-in owner. POST /api/v1/portfolio/preview accepts analysisId, theme and firstSection and returns the allowlisted public content with a previewToken. POST /api/v1/portfolio/publish requires that token and returns 409 if the preview no longer matches. DELETE /api/v1/portfolio/publication unpublishes and returns 204. GET /api/v1/public/portfolios/:slug serves the published snapshot without authentication or exposes a 404 when inaccessible. Drafts, original evidence metadata, raw assets, and private review data are excluded from the snapshot.
+
+## Local Phase 4B implementation
+
+GET/PATCH /api/v1/me/profile/details reads or updates private profile details. GET /api/v1/me/skills lists manual skills and AI-derived suggestions. POST /api/v1/me/skills/manual adds a self-declared skill and DELETE /api/v1/me/skills/manual/:id removes an owned manual skill. GET /api/v1/me/portfolio-feedback evaluates the versioned workspace documentation checklist. The /api/v1/me/settings routes support reading preferences and sessions, updating email opt-in, revoking owned sessions, exporting account metadata, and closing the account after password confirmation. Closure immediately revokes access and publication; permanent deletion and file export remain planned.
+
+## Local Phase 5 implementation
+
+GET /api/v1/admin/{overview,users,taxonomy,reports,ai,audit} provides bounded admin views. PATCH /api/v1/admin/users/:id accepts an action and reason. Only super admins may grant or remove admin access. POST/PATCH /api/v1/admin/taxonomy maintains catalog entries. POST /api/v1/public/portfolios/:slug/reports accepts public reports with an allowed target and reason. PATCH /api/v1/admin/reports/:id records dismissal or unpublishes the reported version and applies a moderation hold. POST /api/v1/admin/ai/:id/retry requeues eligible mock jobs. Successful admin mutations write an audit entry in the same transaction.
+
+## Release integration routes
+
+GET /api/v1/auth/providers advertises Google availability without exposing secrets. GET /api/v1/auth/google initiates the OIDC code flow. The same-origin callback at /api/v1/auth/google/callback exchanges the code, verifies the identity token and issues the usual TalentGrowth session cookies. Existing password accounts require a separate account-linking flow. Register, resend-verification and forgot-password can deliver through Brevo when the local email adapter is disabled.

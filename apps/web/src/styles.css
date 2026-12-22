@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #004226;
+  --color-canvas: #f7f5ee;
+  --color-ink: #191c19;
+  --color-muted: #4c6456;
+  --color-line: #d3dbce;
+  --font-display: "Crimson Pro", Georgia, serif;
+  --font-sans: Lato, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-canvas font-sans text-ink;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 4px;
+}
+
+.account-input {
+  @apply mt-1 min-h-11 w-full min-w-0 rounded-lg border border-line bg-white p-3 font-normal;
+}
+
+.account-button {
+  @apply min-h-11 rounded-lg bg-brand px-5 py-3 text-center font-bold text-white disabled:opacity-60;
+}
+
+.workspace-grid {
+  @apply mx-auto grid max-w-6xl gap-5 px-4 pb-12 sm:px-6 md:grid-cols-[12rem_minmax(0,1fr)];
+}
+
+.workspace-sidebar {
+  @apply rounded-xl border border-line bg-white p-3 md:self-start;
+}
+
+.workspace-panel {
+  @apply min-w-0 rounded-xl border border-line bg-white p-5;
+}
+
+.workspace-link {
+  @apply flex min-h-11 items-center rounded-lg px-3 py-2 text-brand hover:bg-canvas;
+}
+
+.workspace-link[aria-current="page"] {
+  @apply bg-canvas font-bold;
+}
+
+.detail-dialog {
+  @apply fixed inset-y-0 right-0 left-auto m-0 h-full max-h-full w-full max-w-lg overflow-y-auto border-l border-line bg-white p-6 text-ink shadow-xl;
+}
+
+.detail-dialog::backdrop {
+  background: rgb(25 28 25 / 42%);
+}
+
+.admin-sidebar {
+  @apply border-brand bg-brand text-white;
+}
+
+.admin-sidebar .workspace-link {
+  @apply text-white hover:bg-white/15;
+}
+
+.admin-sidebar .workspace-link[aria-current="page"] {
+  @apply bg-white text-brand;
+}
+
+.admin-sidebar :focus-visible {
+  outline-color: white;
+}
+
+.reading-hero {
+  background: linear-gradient(145deg, #0c3527, #163f30 64%, #28553f);
+}

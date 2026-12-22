@@ -1,0 +1,259 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+model User {
+  id              String     @id @default(uuid()) @db.Char(36)
+  name            String     @default("") @db.VarChar(100)
+  email           String     @unique @db.VarChar(254)
+  passwordHash    String?    @db.VarChar(255)
+  status          UserStatus @default(PENDING)
+  role            UserRole   @default(PROFESSIONAL)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  verificationTokens VerificationToken[]
+  refreshSessions RefreshSession[]
+  profile ProfessionalProfile?
+  projects Project[]
+  emailUpdates Boolean @default(false)
+  manualSkills ManualSkill[]
+  googleIdentity GoogleIdentity?
+}
+enum TokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model VerificationToken {
+  id         String       @id @default(uuid()) @db.Char(36)
+  userId     String       @db.Char(36)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose    TokenPurpose
+  tokenHash  String       @unique @db.Char(64)
+  expiresAt  DateTime
+  consumedAt DateTime?
+
+  @@index([userId, purpose])
+}
+
+model RefreshSession {
+  id        String   @id @default(uuid()) @db.Char(36)
+  userId    String   @db.Char(36)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId  String   @db.Char(36)
+  tokenHash String   @unique @db.Char(64)
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model ProfessionalProfile {
+  userId          String @id @db.Char(36)
+  user            User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profession      String @db.VarChar(100)
+  specialization  String @db.VarChar(100)
+  yearsExperience Int
+  goal            String @db.VarChar(500)
+  slug            String @unique @db.VarChar(64)
+  publication     PortfolioPublication?
+  details         Json?
+}
+
+enum ProjectStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EvidenceState {
+  QUARANTINED
+}
+
+model Project {
+  id          String            @id @default(uuid()) @db.Char(36)
+  ownerId     String            @db.Char(36)
+  owner       User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title       String            @db.VarChar(160)
+  description String            @db.Text
+  role        String            @db.VarChar(160)
+  startDate   DateTime?         @db.Date
+  endDate     DateTime?         @db.Date
+  challenge   String            @db.Text
+  approach    String            @db.Text
+  tools       String            @db.Text
+  outcome     String            @db.Text
+  externalUrl String?           @db.VarChar(2048)
+  status      ProjectStatus     @default(DRAFT)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  evidence    ProjectEvidence[]
+
+  @@index([ownerId, status])
+}
+
+model ProjectEvidence {
+  id           String         @id @default(uuid()) @db.Char(36)
+  projectId    String         @db.Char(36)
+  project      Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  originalName String         @db.VarChar(255)
+  mime         String         @db.VarChar(40)
+  sizeBytes    Int
+  state        EvidenceState  @default(QUARANTINED)
+  consentAt    DateTime?
+  createdAt    DateTime       @default(now())
+  asset        EvidenceAsset?
+  analysis     EvidenceAnalysis?
+
+  @@index([projectId])
+}
+
+model EvidenceAsset {
+  evidenceId String          @id @db.Char(36)
+  evidence   ProjectEvidence @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+  bytes      Bytes           @db.MediumBlob
+}
+
+enum AnalysisStatus {
+  QUEUED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
+model EvidenceAnalysis {
+  id         String          @id @default(uuid()) @db.Char(36)
+  evidenceId String          @unique @db.Char(36)
+  evidence   ProjectEvidence @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+  status     AnalysisStatus  @default(QUEUED)
+  attempt    Int             @default(1)
+  documentConsent Boolean @default(false)
+  error      String?         @db.VarChar(250)
+  result     Json?
+  review     Json?
+  publications PortfolioPublication[]
+  publicationHold ModerationHold?
+  updatedAt  DateTime        @updatedAt
+
+  @@index([status, updatedAt])
+}
+
+model PortfolioPublication {
+  userId      String              @id @db.Char(36)
+  profile     ProfessionalProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  analysisId  String              @db.Char(36)
+  analysis    EvidenceAnalysis    @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  snapshot    Json
+  publishedAt DateTime
+
+  @@index([analysisId])
+}
+
+model ManualSkill {
+  id             String @id @default(uuid()) @db.Char(36)
+  ownerId        String @db.Char(36)
+  owner          User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name           String @db.VarChar(100)
+  normalizedName String @db.VarChar(191)
+
+  @@unique([ownerId, normalizedName])
+}
+
+enum UserRole {
+  PROFESSIONAL
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum TaxonomyKind {
+  INDUSTRY
+  PROFESSION
+  SPECIALIZATION
+  SKILL_CATEGORY
+  SKILL
+  SYNONYM
+  PROJECT_FIELD
+}
+
+model TaxonomyEntry {
+  id             String       @id @default(uuid()) @db.Char(36)
+  kind           TaxonomyKind
+  name           String       @db.VarChar(100)
+  normalizedName String       @db.VarChar(191)
+  active         Boolean      @default(true)
+
+  @@unique([kind, normalizedName])
+}
+
+enum ReportStatus {
+  OPEN
+  DISMISSED
+  UNPUBLISHED
+}
+
+enum ReportReason {
+  PRIVACY
+  COPYRIGHT
+  MISLEADING
+  OTHER
+}
+
+enum ReportTarget {
+  PORTFOLIO
+  CASE_STUDY
+}
+
+model PortfolioReport {
+  id            String       @id @default(uuid()) @db.Char(36)
+  slug          String       @db.VarChar(64)
+  ownerId       String       @db.Char(36)
+  publicationAt DateTime
+  analysisId    String       @db.Char(36)
+  target        ReportTarget
+  reason        ReportReason
+  details       String       @db.VarChar(1500)
+  status        ReportStatus @default(OPEN)
+  resolution    String?      @db.VarChar(250)
+  createdAt     DateTime     @default(now())
+  resolvedAt    DateTime?
+
+  @@index([status, createdAt])
+}
+
+model AdminAudit {
+  id        String   @id @default(uuid()) @db.Char(36)
+  actorId   String   @db.Char(36)
+  action    String   @db.VarChar(60)
+  target    String   @db.Char(36)
+  note      String   @db.VarChar(250)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ModerationHold {
+  analysisId String           @id @db.Char(36)
+  analysis   EvidenceAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  reportId   String           @db.Char(36)
+  createdAt  DateTime         @default(now())
+}
+
+model GoogleIdentity {
+  subject String @id @db.VarChar(255)
+  userId  String @unique @db.Char(36)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

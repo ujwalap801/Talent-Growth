@@ -1,0 +1,6 @@
+Synthetic TalentGrowth fixture
+Project: Classroom Water Quality Lab
+Author: Maya Rao (fictional)
+Objective: Compare water samples and record qualitative observations.
+Method: Label sample jars, measure water clarity, and check readings with a partner.
+Outcome: The class assembled a shared field log of sample observations.

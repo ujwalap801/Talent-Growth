@@ -1,7 +1,7 @@
 # Talent Growth — AI Architecture
 
 ## Model policy
-Exact AI provider and model IDs are intentionally TBD. A single code-owned task mapping contains fixed IDs once chosen; no runtime admin switching, no automatic fallback in P0. Secrets in environment variables. Mock adapter for tests; real adapter required for release. Text and vision may be the same model; speech P1. Choose after API access, data retention, structured output support, cost and sample evaluations.
+The backend selects the provider and model at startup from AI_PROVIDER and AI_MODEL. AI_API_KEY stays server-side. The local fixture adapter supports OpenAI-compatible chat completions with JSON mode. Provider switching requires a restart. Tests use the mock adapter. Production analysis still requires general evidence extraction, safety checks and provider evaluations.
 
 ```ts
 type Task = 'resume_parse' | 'document_analyze' | 'image_analyze' | 'skill_extract' | 'case_study' | 'portfolio_generate' | 'portfolio_review' | 'bio_generate' | 'transcribe' | 'growth_review' | 'career_document' | 'role_evidence_review';
